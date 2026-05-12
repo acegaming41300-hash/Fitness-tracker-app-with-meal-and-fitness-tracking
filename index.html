@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NutriLift - Fitness Tracker</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .tab-active {
+            background-color: #10b981;
+            color: white;
+        }
+        .tab-inactive {
+            background-color: #f3f4f6;
+            color: #374151;
+        }
+        .exercise-card {
+            transition: all 0.2s ease;
+        }
+        .exercise-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(0,0,0,0.1);
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-green-50 to-emerald-100 min-h-screen">
+    <div id="app"></div>
+
+    <script>
+        // Exercise Library
+        const exerciseLibrary = {
+            chest: [
+                { name: "🏋️ Barbell Bench Press", muscle: "Chest" },
+                { name: "🏋️ Dumbbell Bench Press", muscle: "Chest" },
+                { name: "🏋️ Incline Bench Press", muscle: "Chest" },
+                { name: "🏋️ Decline Bench Press", muscle: "Chest" },
+                { name: "🏋️ Chest Flyes", muscle: "Chest" },
+                { name: "🏋️ Push-ups", muscle: "Chest" }
+            ],
+            back: [
+                { name: "🏋️ Deadlift", muscle: "Back" },
+                { name: "🏋️ Pull-ups", muscle: "Back" },
+                { name: "🏋️ Lat Pulldowns", muscle: "Back" },
+                { name: "🏋️ Barbell Rows", muscle: "Back" },
+                { name: "🏋️ Dumbbell Rows", muscle: "Back" },
+                { name: "🏋️ Seated Cable Rows", muscle: "Back" }
+            ],
+            legs: [
+                { name: "🏋️ Barbell Squat", muscle: "Legs" },
+                { name: "🏋️ Leg Press", muscle: "Legs" },
+                { name: "🏋️ Leg Extensions", muscle: "Legs" },
+                { name: "🏋️ Hamstring Curls", muscle: "Legs" },
+                { name: "🏋️ Lunges", muscle: "Legs" },
+                { name: "🏋️ Calf Raises", muscle: "Legs" }
+            ],
+            shoulders: [
+                { name: "🏋️ Overhead Press", muscle: "Shoulders" },
+                { name: "🏋️ Lateral Raises", muscle: "Shoulders" },
+                { name: "🏋️ Front Raises", muscle: "Shoulders" },
+                { name: "🏋️ Rear Delt Flyes", muscle: "Shoulders" },
+                { name: "🏋️ Arnold Press", muscle: "Shoulders" },
+                { name: "🏋️ Shrugs", muscle: "Shoulders" }
+            ],
+            arms: [
+                { name: "🏋️ Barbell Curl", muscle: "Biceps" },
+                { name: "🏋️ Dumbbell Curl", muscle: "Biceps" },
+                { name: "🏋️ Hammer Curl", muscle: "Biceps" },
+                { name: "🏋️ Tricep Pushdown", muscle: "Triceps" },
+                { name: "🏋️ Skull Crushers", muscle: "Triceps" },
+                { name: "🏋️ Dips", muscle: "Triceps" }
+            ]
+        };
+        
+        let currentUser = null;
+        let workouts = JSON.parse(localStorage.getItem('nutrilift_workouts') || '[]');
+        let meals = JSON.parse(localStorage.getItem('nutrilift_meals') || '[]');
+        let allUsers = JSON.parse(localStorage.getItem('nutrilift_users') || '{}');
+        
+        function saveData() {
+            localStorage.setItem('nutrilift_users', JSON.stringify(allUsers));
+            localStorage.setItem('nutrilift_workouts', JSON.stringify(workouts));
+            localStorage.setItem('nutrilift_meals', JSON.stringify(meals));
+        }
+        
+        function showLogin() {
+            const app = document.getElementById('app');
+            app.innerHTML = `
+                <div class="max-w-md mx-auto mt-20 p-8 bg-white rounded-2xl shadow-2xl">
+                    <div class="text-center mb-8">
+                        <div class="text-7xl mb-4">💪🥗</div>
+                        <h1 class="text-4xl font-bold text-gray-800">NutriLift</h1>
+                        <p class="text-gray-500 mt-2">Track lifts • Log meals • Get results</p>
+                    </div>
+                    
+                    <div id="authBox">
+                        <input type="email" id="email" placeholder="Email" class="w-full px-4 py-3 border border-gray-300 rounded-lg mb-3 focus:outline-none focus:ring-2 focus:ring-green-500">
+                        <input type="password" id="password" placeholder="Password" class="w-full px-4 py-3 border border-gray-300 rounded-lg mb-4 focus:outline-none focus:ring-2 focus:ring-green-500">
+                        <button id="loginBtn" class="w-full bg-green-500 text-white py-3 rounded-lg font-semibold hover:bg-green-600 transition">Sign In</button>
+                        <button id="signupBtn" class="w-full text-green-600 text-sm mt-3 hover:underline">Create New Account</button>
+                    </div>
+                </div>
+            `;
+            
+            document.getElementById('loginBtn').onclick = () => {
+                const email = document.getElementById('email').value;
+                const password = document.getElementById('password').value;
+                
+                if (allUsers[email] && allUsers[email].password === password) {
+                    currentUser = email;
+                    saveData();
+                    showDashboard();
+                } else {
+                    alert('Invalid email or password');
+                }
+            };
+            
+            document.getElementById('signupBtn').onclick = () => {
+                const email = document.getElementById('email').value;
+                const password = document.getElementById('password').value;
+                
+                if (!email || !password) {
+                    alert('Please enter email and password');
+                    return;
+                }
+                
+                if (allUsers[email]) {
+                    alert('Account already exists! Please sign in.');
+                    return;
+                }
+                
+                allUsers[email] = { password: password, createdAt: new Date().toISOString() };
+                currentUser = email;
+                saveData();
+                showDashboard();
+            };
+        }
+        
+        let selectedMuscle = 'chest';
+        let selectedExercise = null;
+        
+        function showWorkoutModal(exerciseName) {
+            const modal = document.createElement('div');
+            modal.className = 'fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4';
+            modal.innerHTML = `
+                <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl">
+                    <div class="flex justify-between items-center mb-4">
+                        <h3 class="text-xl font-bold text-gray-800">${exerciseName}</h3>
+                        <button id="closeModal" class="text-gray-500 hover:text-gray-700 text-2xl">&times;</button>
+                    </div>
+                    <div class="space-y-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Weight (kg)</label>
+                            <input type="number" id="modalWeight" placeholder="Enter weight" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Reps</label>
+                            <input type="number" id="modalReps" placeholder="Enter reps" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Sets (Optional)</label>
+                            <input type="number" id="modalSets" placeholder="Number of sets" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500">
+                        </div>
+                        <button id="saveModalWorkout" class="w-full bg-green-500 text-white py-3 rounded-lg font-semibold hover:bg-green-600 transition">💾 Save Workout</button>
+                    </div>
+                </div>
+            `;
+            
+            document.body.appendChild(modal);
+            
+            document.getElementById('closeModal').onclick = () => modal.remove();
+            document.getElementById('saveModalWorkout').onclick = () => {
+                const weight = document.getElementById('modalWeight').value;
+                const reps = document.getElementById('modalReps').value;
+                const sets = document.getElementById('modalSets').value || 1;
+                
+                if (weight && reps) {
+                    for (let i = 0; i < parseInt(sets); i++) {
+                        workouts.push({
+                            userId: currentUser,
+                            exercise: exerciseName,
+                            weight: parseFloat(weight),
+                            reps: parseInt(reps),
+                            setNumber: i + 1,
+                            date: new Date().toISOString()
+                        });
+                    }
+                    saveData();
+                    alert(`✅ Saved ${sets} set(s) of ${exerciseName}!`);
+                    modal.remove();
+                    showWorkoutsTab();
+                } else {
+                    alert('Please enter weight and reps');
+                }
+            };
+            
+            modal.onclick = (e) => {
+                if (e.target === modal) modal.remove();
+            };
+        }
+        
+        function showWorkoutsTab() {
+            const userWorkouts = workouts.filter(w => w.userId === currentUser);
+            const content = document.getElementById('contentArea');
+            
+            // Group exercises by muscle
+            let exercisesHtml = '';
+            for (const [muscle, exercises] of Object.entries(exerciseLibrary)) {
+                const isActive = selectedMuscle === muscle;
+                exercisesHtml += `
+                    <div class="mb-4">
+                        <h4 class="font-bold text-lg mb-2 capitalize ${isActive ? 'text-green-600' : 'text-gray-700'}">
+                            ${muscle.toUpperCase()} (${exercises.length})
+                        </h4>
+                        <div class="grid grid-cols-1 gap-2">
+                            ${exercises.map(ex => `
+                                <button data-exercise="${ex.name}" class="exercise-card w-full text-left p-3 bg-gray-50 rounded-lg hover:bg-green-50 hover:border-green-500 border border-transparent transition flex justify-between items-center">
+                                    <div>
+                                        <div class="font-semibold">${ex.name}</div>
+                                        <div class="text-xs text-gray-500">${ex.muscle}</div>
+                                    </div>
+                                    <span class="text-green-500 text-xl">+</span>
+                                </button>
+                            `).join('')}
+                        </div>
+                    </div>
+                `;
+            }
+            
+            content.innerHTML = `
+                <div class="max-h-[500px] overflow-y-auto pr-2">
+                    <!-- Quick Stats -->
+                    <div class="bg-gradient-to-r from-green-500 to-emerald-600 text-white p-3 rounded-lg mb-4">
+                        <div class="text-sm">Total Workouts</div>
+                        <div class="text-2xl font-bold">${userWorkouts.length}</div>
+                    </div>
+                    
+                    <h3 class="font-bold text-lg mb-3 text-gray-800">📋 Select Exercise</h3>
+                    <div class="space-y-4">
+                        ${exercisesHtml}
+                    </div>
+                    
+                    <h3 class="font-bold text-lg mb-3 text-gray-800 mt-6">📜 Recent Workouts</h3>
+                    <div class="space-y-2 max-h-96 overflow-y-auto">
+                        ${userWorkouts.slice().reverse().slice(0, 10).map(w => `
+                            <div class="bg-gray-50 p-3 rounded-lg border-l-4 border-green-500">
+                                <div class="font-semibold">${w.exercise}</div>
+                                <div class="text-sm text-gray-600">${w.weight}kg × ${w.reps} reps ${w.setNumber ? `(Set ${w.setNumber})` : ''}</div>
+                                <div class="text-xs text-gray-400 mt-1">${new Date(w.date).toLocaleDateString()}</div>
+                            </div>
+                        `).join('') || '<div class="text-gray-500 text-center py-8">No workouts yet. Click any exercise above to start! 💪</div>'}
+                    </div>
+                </div>
+            `;
+            
+            // Add click handlers to all exercise buttons
+            document.querySelectorAll('[data-exercise]').forEach(btn => {
+                btn.onclick = () => {
+                    const exerciseName = btn.getAttribute('data-exercise');
+                    showWorkoutModal(exerciseName);
+                };
+            });
+        }
+        
+        function showMealsTab() {
+            const userMeals = meals.filter(m => m.userId === currentUser);
+            const today = new Date().toISOString().split('T')[0];
+            const todayMeals = userMeals.filter(m => m.date === today);
+            const todayCalories = todayMeals.reduce((sum, m) => sum + m.calories, 0);
+            
+            const content = document.getElementById('contentArea');
+            content.innerHTML = `
+                <div>
+                    <!-- Quick Stats -->
+                    <div class="bg-gradient-to-r from-blue-500 to-blue-600 text-white p-3 rounded-lg mb-4">
+                        <div class="text-sm">Today's Calories</div>
+                        <div class="text-2xl font-bold">${todayCalories} / 2500</div>
+                        <div class="w-full bg-white/30 rounded-full h-2 mt-2">
+                            <div class="bg-white h-2 rounded-full" style="width: ${Math.min((todayCalories/2500)*100, 100)}%"></div>
+                        </div>
+                    </div>
+                    
+                    <h3 class="font-bold text-lg mb-3 text-gray-800">🍽️ Add Meal</h3>
+                    <div class="space-y-3 mb-6">
+                        <input type="text" id="mealName" placeholder="Food (e.g., Chicken Breast, Rice, Apple)" class="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500">
+                        <div class="flex gap-3">
+                            <input type="number" id="mealCalories" placeholder="Calories" class="flex-1 px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500">
+                            <input type="number" id="mealProtein" placeholder="Protein (g)" class="flex-1 px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500">
+                        </div>
+                        <button id="saveMealBtn" class="w-full bg-green-500 text-white py-2 rounded-lg font-semibold hover:bg-green-600 transition">💾 Save Meal</button>
+                    </div>
+                    
+                    <h3 class="font-bold text-lg mb-3 text-gray-800">📜 Today's Meals</h3>
+                    <div class="space-y-2 max-h-96 overflow-y-auto">
+                        ${todayMeals.map(m => `
+                            <div class="bg-gray-50 p-3 rounded-lg border-l-4 border-blue-500">
+                                <div class="font-semibold">${m.foodName}</div>
+                                <div class="text-sm text-gray-600">${m.calories} cal | ${m.protein}g protein</div>
+                            </div>
+                        `).join('') || '<div class="text-gray-500 text-center py-8">No meals yet. Add your first! 🍽️</div>'}
+                    </div>
+                </div>
+            `;
+            
+            document.getElementById('saveMealBtn')?.addEventListener('click', () => {
+                const foodName = document.getElementById('mealName').value;
+                const calories = document.getElementById('mealCalories').value;
+                const protein = document.getElementById('mealProtein').value;
+                
+                if (foodName && calories) {
+                    meals.push({
+                        userId: currentUser,
+                        foodName: foodName,
+                        calories: parseInt(calories),
+                        protein: parseInt(protein || 0),
+                        date: new Date().toISOString().split('T')[0]
+                    });
+                    saveData();
+                    showMealsTab();
+                    alert('✅ Meal saved!');
+                } else {
+                    alert('Please enter at least food name and calories');
+                }
+            });
+        }
+        
+        function showDashboard() {
+            const userWorkouts = workouts.filter(w => w.userId === currentUser);
+            const userMeals = meals.filter(m => m.userId === currentUser);
+            const today = new Date().toISOString().split('T')[0];
+            const todayMeals = userMeals.filter(m => m.date === today);
+            const todayCalories = todayMeals.reduce((sum, m) => sum + m.calories, 0);
+            const totalWorkouts = userWorkouts.length;
+            
+            const app = document.getElementById('app');
+            app.innerHTML = `
+                <div class="max-w-md mx-auto mt-4 p-4">
+                    <!-- Header -->
+                    <div class="bg-gradient-to-r from-green-500 to-emerald-600 rounded-2xl p-6 text-white shadow-lg mb-4">
+                        <div class="flex justify-between items-center">
+                            <div>
+                                <div class="text-2xl font-bold">💪🥗 NutriLift</div>
+                                <div class="text-sm mt-1">Welcome, ${currentUser.split('@')[0]}!</div>
+                            </div>
+                            <button id="logoutBtn" class="bg-red-500 px-4 py-2 rounded-lg text-sm hover:bg-red-600 transition">Logout</button>
+                        </div>
+                    </div>
+                    
+                    <!-- Stats Cards -->
+                    <div class="grid grid-cols-2 gap-4 mb-4">
+                        <div class="bg-white rounded-xl p-4 shadow-md">
+                            <div class="text-3xl mb-1">💪</div>
+                            <div class="text-2xl font-bold text-gray-800">${totalWorkouts}</div>
+                            <div class="text-xs text-gray-500">Total Workouts</div>
+                        </div>
+                        <div class="bg-white rounded-xl p-4 shadow-md">
+                            <div class="text-3xl mb-1">🍔</div>
+                            <div class="text-2xl font-bold text-gray-800">${todayCalories}</div>
+                            <div class="text-xs text-gray-500">Today's Calories</div>
+                        </div>
+                    </div>
+                    
+                    <!-- Navigation Tabs -->
+                    <div class="flex gap-2 mb-4">
+                        <button id="tabWorkouts" class="flex-1 py-2 rounded-lg font-semibold transition bg-green-500 text-white">💪 Exercises</button>
+                        <button id="tabMeals" class="flex-1 py-2 rounded-lg font-semibold transition bg-gray-100 text-gray-700">🍽️ Meals</button>
+                    </div>
+                    
+                    <!-- Content Area -->
+                    <div id="contentArea" class="bg-white rounded-xl p-4 shadow-md min-h-[500px]"></div>
+                </div>
+            `;
+            
+            document.getElementById('tabWorkouts').onclick = () => {
+                document.getElementById('tabWorkouts').className = 'flex-1 py-2 rounded-lg font-semibold transition bg-green-500 text-white';
+                document.getElementById('tabMeals').className = 'flex-1 py-2 rounded-lg font-semibold transition bg-gray-100 text-gray-700';
+                showWorkoutsTab();
+            };
+            
+            document.getElementById('tabMeals').onclick = () => {
+                document.getElementById('tabWorkouts').className = 'flex-1 py-2 rounded-lg font-semibold transition bg-gray-100 text-gray-700';
+                document.getElementById('tabMeals').className = 'flex-1 py-2 rounded-lg font-semibold transition bg-green-500 text-white';
+                showMealsTab();
+            };
+            
+            document.getElementById('logoutBtn').onclick = () => {
+                currentUser = null;
+                showLogin();
+            };
+            
+            showWorkoutsTab();
+        }
+        
+        showLogin();
+    </script>
+</body>
+</html>
